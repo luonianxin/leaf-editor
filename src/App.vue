@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { DocumentWorkspace, pathKey } from "./core/workspace";
+import { RecentFiles } from "./core/recentFiles";
 import { DirectoryTree, type DirectoryNode } from "./core/directoryTree";
 import { buildOutline, MAX_OUTLINE_CHARS } from "./core/outline";
 import { ENCODINGS, LINE_ENDINGS, type DocumentTab, type Encoding, type LineEnding } from "./core/types";
@@ -8,6 +9,7 @@ import { browserFiles, directoryPort, downloadDocument, filePort, isDesktop } fr
 import DirectoryTreeNode from "./components/DirectoryTreeNode.vue";
 import MarkdownToolIcon from "./components/MarkdownToolIcon.vue";
 import StatusSelect from "./components/StatusSelect.vue";
+import RecentFilesMenu from "./components/RecentFilesMenu.vue";
 import { LANGUAGES, languageFor, type LanguageId } from "./editor/languages";
 import type { MarkdownFormatAction, MarkdownFormatOptions } from "./editor/markdown-formatting";
 
@@ -17,9 +19,11 @@ const pickerOpen = ref(false);
 const pickerMode = ref<"files" | "directory">("files");
 const pickerInitialPath = ref("");
 const workspace = reactive(new DocumentWorkspace(filePort));
+const recentFiles = reactive(new RecentFiles(typeof localStorage === "undefined" ? null : localStorage));
 const directoryTree = reactive(new DirectoryTree(directoryPort));
 workspace.create();
 const active = computed(() => workspace.active);
+const recentList = computed(() => recentFiles.list());
 const documentIds = computed(() => workspace.documents.map((item) => item.id));
 const editor = ref<{
   search(): void;
@@ -127,19 +131,27 @@ function newDocument(): void {
   void nextTick(() => editor.value?.focus());
 }
 
-async function openPaths(paths: string[]): Promise<void> {
+async function openPaths(paths: string[]): Promise<string[]> {
+  const failed: string[] = [];
   busyOpening.value = true;
   try {
     for (const path of paths) {
-      if (disposed) return;
+      if (disposed) return failed;
       try {
         const current = active.value;
         const blank = workspace.documents.length === 1 && current && !current.path && !current.text && !current.dirty ? current.id : undefined;
-        await workspace.open(path);
+        const id = await workspace.open(path);
+        const opened = workspace.documents.find((item) => item.id === id);
+        if (isDesktop && opened?.path) recentFiles.record(opened.path, opened.name);
         if (blank) workspace.close(blank);
-      } catch (reason) { fail(reason); }
+      } catch (reason) { failed.push(path); fail(reason); }
     }
   } finally { busyOpening.value = false; }
+  return failed;
+}
+async function openRecent(path: string): Promise<void> {
+  const failed = await openPaths([path]);
+  if (failed.includes(path)) recentFiles.remove(path);
 }
 function showPathPicker(mode: "files" | "directory"): void {
   if (pickerOpen.value) return;
@@ -203,6 +215,7 @@ async function onDrop(event: DragEvent): Promise<void> {
 async function saveDocument(id: string, saveAs = false, explicitTarget?: string): Promise<boolean> {
   const document = workspace.documents.find((item) => item.id === id);
   if (!document || document.busy) return false;
+  const previousPath = document.path;
   if (!isDesktop) {
     try {
       downloadDocument(document.name.includes(".") ? document.name : `${document.name}.txt`, document.text, document.encoding, document.lineEnding);
@@ -233,6 +246,7 @@ async function saveDocument(id: string, saveAs = false, explicitTarget?: string)
     for (;;) {
       const result = await workspace.save(id, target, overwriteHash);
       if (result.kind === "written") {
+        if (isDesktop && document.path && document.path !== previousPath) recentFiles.record(document.path, document.name);
         notify(`已保存 ${document.name}`);
         return true;
       }
@@ -460,6 +474,7 @@ onBeforeUnmount(() => {
       <div class="flex items-center gap-1">
         <button class="btn btn-ghost btn-sm gap-1.5 text-xs" title="新建 Ctrl+N" @click="newDocument"><span class="text-base leading-none">＋</span>新建</button>
         <button class="btn btn-ghost btn-sm gap-1.5 text-xs" title="打开 Ctrl+O" :disabled="busyOpening" @click="openFiles"><svg viewBox="0 0 20 20" class="size-4" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2.5 6h5l2-2H15a1.5 1.5 0 0 1 1.5 1.5V8M3 7.5h14l-2 9H3z" /></svg>打开</button>
+        <RecentFilesMenu v-if="isDesktop" :items="recentList" @select="openRecent" @clear="recentFiles.clear()" />
         <button v-if="isDesktop" class="btn btn-ghost btn-sm btn-square gap-1.5 text-xs md:w-auto md:px-3" title="打开目录 Ctrl+Shift+O" :disabled="directoryTree.opening" aria-label="打开目录" @click="openDirectory"><svg viewBox="0 0 20 20" class="size-4" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2.5 5.5h5l2-2H15a1.5 1.5 0 0 1 1.5 1.5v11H2.5z" /><path d="M10 8v5M7.5 10.5h5" /></svg><span class="hidden md:inline">打开目录</span></button>
         <button class="btn btn-sm ml-1 gap-1.5 text-xs" title="保存 Ctrl+S" :disabled="!active || active.busy" @click="saveActive()"><svg viewBox="0 0 20 20" class="size-3.5" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 3h10l3 3v11H3V3zM6 3v5h7V3M6 17v-6h8v6" /></svg>{{ isDesktop ? '保存' : '导出' }}</button>
         <button class="btn btn-ghost btn-sm text-xs hidden sm:inline-flex" title="另存为 Ctrl+Shift+S" :disabled="!active || active.busy" @click="saveActive(true)">另存为</button>
