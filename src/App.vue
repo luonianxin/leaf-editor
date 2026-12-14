@@ -4,6 +4,7 @@ import { DocumentWorkspace, pathKey } from "./core/workspace";
 import { RecentFiles } from "./core/recentFiles";
 import { DirectoryTree, type DirectoryNode } from "./core/directoryTree";
 import { buildOutline, MAX_OUTLINE_CHARS } from "./core/outline";
+import { checkForUpdate } from "./core/updateCheck";
 import { ENCODINGS, LINE_ENDINGS, type DocumentTab, type Encoding, type LineEnding } from "./core/types";
 import { browserFiles, directoryPort, downloadDocument, filePort, isDesktop } from "./platform/files";
 import DirectoryTreeNode from "./components/DirectoryTreeNode.vue";
@@ -72,6 +73,9 @@ const helpShortcuts = computed<[string, string][]>(() => [
 ]);
 const notice = ref("");
 const error = ref("");
+const update = ref<{ version: string; url: string } | null>(null);
+const appVersion = ref("");
+const updateDismissed = ref(false);
 const dragActive = ref(false);
 const busyOpening = ref(false);
 const helpOpen = ref(false);
@@ -85,6 +89,7 @@ const goLine = ref(1);
 const readyReported = ref(false);
 const editorMounted = ref(false);
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+let updateTimer: ReturnType<typeof setTimeout> | undefined;
 let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 let watcherTimer: ReturnType<typeof setTimeout> | undefined;
 let refreshRunning = false;
@@ -123,6 +128,27 @@ function notify(message: string): void {
   notice.value = message;
   clearTimeout(noticeTimer);
   noticeTimer = setTimeout(() => { notice.value = ""; }, 5000);
+}
+function scheduleUpdateCheck(): void {
+  if (!isDesktop) return;
+  void import("@tauri-apps/api/app").then(async ({ getVersion }) => {
+    appVersion.value = await getVersion();
+    updateTimer = setTimeout(() => {
+      void checkForUpdate(appVersion.value).then((info) => { if (!disposed && info) update.value = info; });
+    }, 3000);
+  }).catch(() => { /* Updates are optional and never block editing. */ });
+}
+async function openUpdate(): Promise<void> {
+  const info = update.value;
+  if (!info) return;
+  try {
+    const { openUrl } = await import("@tauri-apps/plugin-opener");
+    await openUrl(info.url);
+    update.value = null;
+  } catch {
+    try { await navigator.clipboard.writeText(info.url); } catch { /* Clipboard access is optional. */ }
+    notify("无法打开浏览器，下载链接已复制。");
+  }
 }
 function fail(reason: unknown): void { error.value = reason instanceof Error ? reason.message : String(reason); }
 
@@ -420,6 +446,7 @@ onMounted(async () => {
   window.addEventListener("beforeunload", beforeUnload);
   cleanup.push(() => window.removeEventListener("keydown", keyboard), () => window.removeEventListener("focus", scheduleRefresh), () => window.removeEventListener("beforeunload", beforeUnload));
   if (!isDesktop) return;
+  scheduleUpdateCheck();
   try {
     const [{ listen }, { invoke }, { getCurrentWindow }] = await Promise.all([import("@tauri-apps/api/event"), import("@tauri-apps/api/core"), import("@tauri-apps/api/window")]);
     cleanup.push(await listen<LaunchTargets>("launch-targets", (event) => void openLaunchTargets(event.payload)));
@@ -449,7 +476,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   disposed = true;
   cleanup.forEach((stop) => stop());
-  clearTimeout(noticeTimer); clearTimeout(refreshTimer); clearTimeout(watcherTimer);
+  clearTimeout(noticeTimer); clearTimeout(updateTimer); clearTimeout(refreshTimer); clearTimeout(watcherTimer);
   question.value?.resolve("cancel"); queuedQuestions.forEach((item) => item.resolve("cancel"));
 });
 </script>
@@ -469,6 +496,14 @@ onBeforeUnmount(() => {
         <button class="btn btn-ghost btn-sm btn-square text-xs" aria-label="快捷键帮助" @click="showHelp">?</button>
       </div>
     </header>
+
+    <div v-if="update && !updateDismissed" class="flex shrink-0 items-center justify-between gap-3 border-b border-primary/25 bg-primary/10 px-4 py-1.5 text-xs" role="status" aria-live="polite">
+      <span class="min-w-0 truncate">发现新版本 <strong class="font-semibold">v{{ update.version }}</strong><span v-if="appVersion" class="text-base-content/55">（当前 v{{ appVersion }}）</span></span>
+      <span class="flex shrink-0 items-center gap-1.5">
+        <button class="btn btn-primary btn-xs" @click="openUpdate">查看更新</button>
+        <button class="btn btn-ghost btn-xs" aria-label="忽略更新提示" @click="updateDismissed = true">忽略</button>
+      </span>
+    </div>
 
     <div class="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-base-300/70 px-3 sm:px-4" role="toolbar" aria-label="文件和编辑操作">
       <div class="flex items-center gap-1">
