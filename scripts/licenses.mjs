@@ -15,6 +15,7 @@ const LICENSE_DIR = /^(?:licenses?|notices?)$/i;
 export async function supplementLicenses(entries, root) {
   const rules = [
     { name: "@tauri-apps/plugin-dialog", version: "2.7.1", notice: "dist-js/index.js", marker: "Copyright 2019-2023 Tauri Programme within The Commons Conservancy" },
+    { name: "@tauri-apps/plugin-opener", version: "2.5.4", notice: "dist-js/index.js", marker: "Copyright 2019-2023 Tauri Programme within The Commons Conservancy" },
     { name: "tauri-plugin", version: "2.6.3", notice: "src/lib.rs", marker: "Copyright 2019-2024 Tauri Programme within The Commons Conservancy" },
   ];
   for (const entry of entries) {
