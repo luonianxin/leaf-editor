@@ -1889,7 +1889,7 @@ dependencies = [
 
 [[package]]
 name = "leaf-editor"
-version = "0.7.3"
+version = "0.7.4"
 dependencies = [
  "leaf-file-core",
  "notify",
@@ -1903,7 +1903,7 @@ dependencies = [
 
 [[package]]
 name = "leaf-file-core"
-version = "0.7.3"
+version = "0.7.4"
 dependencies = [
  "encoding_rs",
  "serde",
