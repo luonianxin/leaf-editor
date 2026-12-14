@@ -15,6 +15,7 @@ export interface ActiveLineRange {
 
 const hiddenMarkerNodes = new Set([
   "CodeMark",
+  "CodeInfo",
   "EmphasisMark",
   "HeaderMark",
   "LinkMark",
@@ -101,6 +102,70 @@ class HorizontalRuleWidget extends WidgetType {
     separator.setAttribute("aria-label", "分隔线");
     return separator;
   }
+}
+
+async function writeClipboard(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.append(textarea);
+    textarea.select();
+    const copied = document.execCommand("copy");
+    textarea.remove();
+    return copied;
+  }
+}
+
+const copyIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path></svg>';
+
+class CodeBlockActionsWidget extends WidgetType {
+  constructor(private readonly language: string, private readonly code: string) { super(); }
+
+  override eq(other: WidgetType): boolean {
+    return other instanceof CodeBlockActionsWidget && other.language === this.language && other.code === this.code;
+  }
+
+  override toDOM(): HTMLElement {
+    const actions = document.createElement("span");
+    actions.className = "cm-md-code-actions";
+    if (this.language) {
+      const language = document.createElement("span");
+      language.className = "cm-md-code-lang";
+      language.textContent = this.language;
+      actions.append(language);
+    }
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "cm-md-code-copy";
+    button.setAttribute("aria-label", "复制代码");
+    button.innerHTML = copyIcon;
+    const tooltip = document.createElement("span");
+    tooltip.className = "cm-md-code-tooltip";
+    tooltip.textContent = "复制代码";
+    button.append(tooltip);
+    button.addEventListener("mousedown", (event) => event.preventDefault());
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      void writeClipboard(this.code).then((copied) => {
+        tooltip.textContent = copied ? "已复制" : "复制失败";
+        button.classList.toggle("is-copied", copied);
+        window.setTimeout(() => {
+          tooltip.textContent = "复制代码";
+          button.classList.remove("is-copied");
+        }, 1500);
+      });
+    });
+    actions.append(button);
+    return actions;
+  }
+
+  override ignoreEvent(): boolean { return true; }
 }
 
 const mermaidObservers = new WeakMap<HTMLElement, MutationObserver>();
@@ -280,15 +345,33 @@ const tableCompositionHandlers = ViewPlugin.fromClass(class {
   },
 });
 
-function addLineDecorations(decorations: Range<Decoration>[], state: EditorState, from: number, to: number, className: string): void {
+interface BlockStyles {
+  first?: string;
+  last?: string;
+}
+
+function addLineDecorations(decorations: Range<Decoration>[], state: EditorState, from: number, to: number, className: string, styles: BlockStyles = {}): void {
   if (to < from) return;
   let line = state.doc.lineAt(from);
-  const lastLine = state.doc.lineAt(Math.max(from, to - 1)).number;
-  while (line.number <= lastLine) {
-    decorations.push(Decoration.line({ class: className }).range(line.from));
+  const firstNumber = line.number;
+  const lastNumber = state.doc.lineAt(Math.max(from, to - 1)).number;
+  while (line.number <= lastNumber) {
+    const classes = [className];
+    if (line.number === firstNumber && styles.first) classes.push(styles.first);
+    if (line.number === lastNumber && styles.last) classes.push(styles.last);
+    decorations.push(Decoration.line({ class: classes.join(" ") }).range(line.from));
     if (line.number === state.doc.lines) break;
     line = state.doc.line(line.number + 1);
   }
+}
+
+function fencedCodeText(state: EditorState, firstNumber: number, lastNumber: number): string {
+  const lastLine = state.doc.line(lastNumber);
+  const closed = lastNumber > firstNumber && /^ {0,3}(?:`{3,}|~{3,})\s*$/.test(lastLine.text);
+  const start = firstNumber + 1;
+  const end = closed ? lastNumber - 1 : lastNumber;
+  if (end < start) return "";
+  return state.sliceDoc(state.doc.line(start).from, state.doc.line(end).to);
 }
 
 function decorationsFor(view: EditorView): DecorationSet {
@@ -319,7 +402,26 @@ function decorationsFor(view: EditorView): DecorationSet {
           return true;
         }
         if (node.name === "FencedCode" || node.name === "CodeBlock") {
-          addLineDecorations(decorations, state, Math.max(node.from, visible.from), Math.min(node.to, visible.to), "cm-md-code-line");
+          const info = node.name === "FencedCode" ? node.node.getChild("CodeInfo") : null;
+          const language = info ? state.sliceDoc(info.from, info.to).trim().split(/\s+/)[0] ?? "" : "";
+          const styles: BlockStyles = {};
+          if (node.from >= visible.from) styles.first = "cm-md-code-first";
+          if (node.to <= visible.to) styles.last = "cm-md-code-last";
+          addLineDecorations(
+            decorations, state,
+            Math.max(node.from, visible.from),
+            Math.min(node.to, visible.to),
+            "cm-md-code-line",
+            styles,
+          );
+          if (node.name === "FencedCode" && node.to <= visible.to) {
+            const firstNumber = state.doc.lineAt(node.from).number;
+            const lastNumber = state.doc.lineAt(Math.max(node.from, node.to - 1)).number;
+            decorations.push(Decoration.widget({
+              widget: new CodeBlockActionsWidget(language, fencedCodeText(state, firstNumber, lastNumber)),
+              side: 1,
+            }).range(node.to));
+          }
           return true;
         }
         // Never descend twice into a replaced image (fragmented visible ranges).
@@ -417,6 +519,84 @@ const markdownTheme = EditorView.theme({
   ".cm-md-code-line": {
     backgroundColor: "var(--color-base-200)",
     fontFamily: "'Cascadia Code', 'Consolas', 'SFMono-Regular', monospace",
+    borderLeft: "1px solid color-mix(in srgb, var(--color-base-content) 16%, var(--color-base-300))",
+    borderRight: "1px solid color-mix(in srgb, var(--color-base-content) 16%, var(--color-base-300))",
+  },
+  ".cm-md-code-first": {
+    borderTop: "1px solid color-mix(in srgb, var(--color-base-content) 16%, var(--color-base-300))",
+    borderTopLeftRadius: "9px",
+    borderTopRightRadius: "9px",
+  },
+  ".cm-md-code-last": {
+    position: "relative",
+    borderBottom: "1px solid color-mix(in srgb, var(--color-base-content) 16%, var(--color-base-300))",
+    borderBottomLeftRadius: "9px",
+    borderBottomRightRadius: "9px",
+  },
+  ".cm-md-code-actions": {
+    position: "absolute",
+    right: "9px",
+    bottom: "3px",
+    display: "flex",
+    alignItems: "center",
+    gap: "6px",
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
+    fontSize: "0.7em",
+    lineHeight: "1.6",
+  },
+  ".cm-md-code-lang": {
+    padding: "0 8px",
+    borderRadius: "999px",
+    border: "1px solid var(--color-base-300)",
+    backgroundColor: "var(--color-base-100)",
+    color: "color-mix(in srgb, var(--color-base-content) 64%, transparent)",
+    letterSpacing: "0.02em",
+    whiteSpace: "nowrap",
+    userSelect: "none",
+  },
+  ".cm-md-code-copy": {
+    position: "relative",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    width: "20px",
+    height: "20px",
+    padding: "0",
+    border: "1px solid var(--color-base-300)",
+    borderRadius: "999px",
+    backgroundColor: "var(--color-base-100)",
+    color: "color-mix(in srgb, var(--color-base-content) 64%, transparent)",
+    cursor: "pointer",
+  },
+  ".cm-md-code-copy:hover, .cm-md-code-copy:focus-visible": {
+    backgroundColor: "var(--color-base-200)",
+    color: "var(--color-base-content)",
+    outline: "none",
+  },
+  ".cm-md-code-copy.is-copied": {
+    color: "var(--color-success)",
+    borderColor: "var(--color-success)",
+  },
+  ".cm-md-code-copy svg": { width: "12px", height: "12px", display: "block" },
+  ".cm-md-code-tooltip": {
+    position: "absolute",
+    right: "0",
+    bottom: "calc(100% + 6px)",
+    padding: "2px 8px",
+    borderRadius: "4px",
+    backgroundColor: "var(--color-neutral)",
+    color: "var(--color-neutral-content)",
+    fontSize: "10px",
+    lineHeight: "1.6",
+    whiteSpace: "nowrap",
+    opacity: "0",
+    transform: "translateY(2px)",
+    transition: "opacity 120ms ease, transform 120ms ease",
+    pointerEvents: "none",
+  },
+  ".cm-md-code-copy:hover .cm-md-code-tooltip, .cm-md-code-copy:focus-visible .cm-md-code-tooltip": {
+    opacity: "1",
+    transform: "translateY(0)",
   },
   ".cm-md-inline-code": {
     backgroundColor: "var(--color-base-200)",
