@@ -23,6 +23,7 @@ leaf-file-core = { path = "file-core" }
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
+tauri-plugin-opener = "=2.5.4"
 tauri-plugin-single-instance = "2"
 notify = "8"
 
