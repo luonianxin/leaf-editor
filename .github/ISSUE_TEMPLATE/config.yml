@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 使用讨论 / Q&A
+    url: https://github.com/luonianxin/leaf-editor/discussions
+    about: 使用问题、想法和交流请前往 Discussions
+  - name: 最新版本下载
+    url: https://github.com/luonianxin/leaf-editor/releases/latest
+    about: 下载 Windows x64 便携包与 SHA-256 校验文件
