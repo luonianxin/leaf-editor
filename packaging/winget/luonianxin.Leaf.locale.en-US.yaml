@@ -1,0 +1,20 @@
+PackageIdentifier: luonianxin.Leaf
+PackageLocale: en-US
+Publisher: luonianxin
+PublisherUrl: https://github.com/luonianxin/leaf-editor
+PublisherSupportUrl: https://github.com/luonianxin/leaf-editor/issues
+PackageName: Leaf
+PackageUrl: https://github.com/luonianxin/leaf-editor
+License: Apache-2.0
+LicenseUrl: https://github.com/luonianxin/leaf-editor/blob/main/LICENSE
+ShortDescription: A lightweight local text and Markdown desktop editor
+Description: Local-first text and Markdown editor built with Rust, Tauri 2, Vue 3, and CodeMirror 6. Features atomic saves, UTF-8/UTF-16/GBK support, editable Markdown preview, and local Mermaid rendering. Requires the Microsoft Edge WebView2 Runtime.
+Tags:
+  - markdown
+  - editor
+  - text-editor
+  - markdown-editor
+  - tauri
+  - lightweight
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

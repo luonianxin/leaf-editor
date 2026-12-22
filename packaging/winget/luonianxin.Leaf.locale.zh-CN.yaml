@@ -1,0 +1,20 @@
+PackageIdentifier: luonianxin.Leaf
+PackageLocale: zh-CN
+Publisher: luonianxin
+PublisherUrl: https://github.com/luonianxin/leaf-editor
+PublisherSupportUrl: https://github.com/luonianxin/leaf-editor/issues
+PackageName: Leaf 轻页
+PackageUrl: https://github.com/luonianxin/leaf-editor
+License: Apache-2.0
+LicenseUrl: https://github.com/luonianxin/leaf-editor/blob/main/LICENSE
+ShortDescription: 专注本地文本与 Markdown 的轻量桌面编辑器
+Description: 基于 Rust、Tauri 2、Vue 3 与 CodeMirror 6 的本地文本与 Markdown 编辑器，支持原子保存、UTF-8/UTF-16/GBK、Markdown 可编辑预览与 Mermaid 本地渲染。需要系统安装 Microsoft Edge WebView2 Runtime。
+Tags:
+  - markdown
+  - editor
+  - text-editor
+  - markdown-editor
+  - tauri
+  - lightweight
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

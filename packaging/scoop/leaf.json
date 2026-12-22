@@ -1,0 +1,27 @@
+{
+  "version": "0.7.4",
+  "description": "Leaf (轻页) — a lightweight local text and Markdown desktop editor",
+  "homepage": "https://github.com/luonianxin/leaf-editor",
+  "license": "Apache-2.0",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/luonianxin/leaf-editor/releases/download/v0.7.4/Leaf-0.7.4-windows-x64-portable.zip",
+      "hash": "45e917034469533ec043294e5d095c9a4d1c9f14e4e2f4d1752fd39f582f9f66",
+      "extract_dir": "Leaf-0.7.4-windows-x64-portable",
+      "shortcuts": [
+        ["Leaf.exe", "Leaf"]
+      ]
+    }
+  },
+  "checkver": {
+    "github": "https://github.com/luonianxin/leaf-editor"
+  },
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/luonianxin/leaf-editor/releases/download/v$version/Leaf-$version-windows-x64-portable.zip",
+        "extract_dir": "Leaf-$version-windows-x64-portable"
+      }
+    }
+  }
+}
