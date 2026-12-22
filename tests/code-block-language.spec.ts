@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("markdown fenced code shows a frame, language pill, copy button and hover tooltip", async ({ page }) => {
   await page.goto("/");
-  const source = "```sql\nSELECT 1;\n```\n\n```bash\necho hi\n```\n\n```\nplain\n```";
+  const source = "```sql\nSELECT 1;\n```\n\n```bash\necho hi\n```\n\n```yaml\ntitle: Leaf\noptions:\n  draft: false\n```\n\n```\nplain\n```";
   await page.locator('input[type="file"]').setInputFiles({ name: "code.md", mimeType: "text/plain", buffer: Buffer.from(source) });
   const editor = page.getByRole("textbox", { name: "文件内容", exact: true });
   await editor.click();
@@ -10,9 +10,9 @@ test("markdown fenced code shows a frame, language pill, copy button and hover t
   await page.getByRole("tab", { name: "预览模式", exact: true }).click();
 
   const lastLines = page.locator(".cm-md-code-last");
-  await expect(lastLines).toHaveCount(3);
+  await expect(lastLines).toHaveCount(4);
   const firstLines = page.locator(".cm-md-code-first");
-  await expect(firstLines).toHaveCount(3);
+  await expect(firstLines).toHaveCount(4);
   const frame = await firstLines.nth(0).evaluate((element) => {
     const style = getComputedStyle(element);
     return { top: style.borderTopWidth, left: style.borderLeftWidth, right: style.borderRightWidth, radius: style.borderTopLeftRadius };
@@ -25,10 +25,11 @@ test("markdown fenced code shows a frame, language pill, copy button and hover t
 
   // A language pill only appears for fences that declare a language.
   const languages = page.locator(".cm-md-code-lang");
-  await expect(languages).toHaveCount(2);
+  await expect(languages).toHaveCount(3);
   await expect(languages.nth(0)).toHaveText("sql");
   await expect(languages.nth(1)).toHaveText("bash");
-  await expect(page.locator(".cm-md-code-copy")).toHaveCount(3);
+  await expect(languages.nth(2)).toHaveText("yaml");
+  await expect(page.locator(".cm-md-code-copy")).toHaveCount(4);
 
   // The opening fence line keeps its info string hidden.
   await expect(page.locator(".cm-line").first()).toHaveText("");

@@ -1,5 +1,12 @@
 # 更新日志
 
+## 0.7.6 · 2026-12-22
+
+- Markdown 预览支持文首 YAML front matter：以文档属性卡片展示 title、date、tags、嵌套键、列表、布尔值、空值、注释和多行文本，源码内容保持不变。
+- Markdown 正文的 `yaml` / `yml` 围栏代码块支持 CodeMirror YAML 语法高亮，并按需加载，不增加首屏主包负担。
+- 内置 Markdown 示例文档加入 front matter、嵌套 YAML 和多行值，便于直接体验相关能力。
+- 新增 front matter、YAML 语法高亮和预览回归测试；同步版本清单至 0.7.6。
+
 ## 0.7.5 · 2026-12-22
 
 - 新增 GitHub Actions CI 与 Release 自动构建：推送 v* 标签自动生成并上传 Windows 便携包与 SHA-256。

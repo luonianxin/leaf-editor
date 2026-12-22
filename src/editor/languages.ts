@@ -32,8 +32,8 @@ export async function loadLanguage(language: LanguageId): Promise<Extension> {
         import("@codemirror/lang-markdown"),
         import("@codemirror/language"),
       ]);
-      // Only SQL and Bash are registered for fenced blocks, and each grammar stays
-      // behind its own lazy loader so it never enters the Markdown bundle.
+      // Fenced grammars stay behind their own lazy loaders so they never enter
+      // the Markdown bundle until a document uses that language.
       const codeLanguages = [
         LanguageDescription.of({
           name: "SQL",
@@ -44,6 +44,11 @@ export async function loadLanguage(language: LanguageId): Promise<Extension> {
           name: "Shell",
           alias: ["bash", "sh", "shell", "zsh", "ksh"],
           load: () => import("@codemirror/legacy-modes/mode/shell").then((module) => new LanguageSupport(StreamLanguage.define(module.shell))),
+        }),
+        LanguageDescription.of({
+          name: "YAML",
+          alias: ["yaml", "yml"],
+          load: () => import("@codemirror/lang-yaml").then((module) => module.yaml()),
         }),
       ];
       return markdown({ base: markdownLanguage, codeLanguages });

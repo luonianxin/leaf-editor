@@ -39,4 +39,10 @@ describe("language grammars", () => {
     const names = treeNames("SELECT * FROM users WHERE id = 1;", await loadLanguage("sql"));
     expect(names.has("Keyword")).toBe(true);
   });
+
+  it("loads the YAML grammar used by Markdown fenced blocks", async () => {
+    const names = treeNames("title: Leaf\noptions:\n  draft: false", await loadLanguage("yaml"));
+    expect(names.has("Pair")).toBe(true);
+    expect(names.has("Key")).toBe(true);
+  });
 });

@@ -7,18 +7,18 @@
 版本号与 CHANGELOG 由 `scripts/release.mjs` 统一处理；本地不执行打包，由标签触发的 GitHub Actions 构建：
 
 ```bash
-pnpm release 0.7.5 --notes notes.md   # 同步版本、检查、测试；不在本地打包
-git tag v0.7.5 && git push origin v0.7.5
+pnpm release 0.7.6 --notes notes.md   # 同步版本、检查、测试；不在本地打包
+git tag v0.7.6 && git push origin v0.7.6
 ```
 
 CI 工作流 `.github/workflows/ci.yml` 在 push / PR / 手动触发时运行类型检查、单元测试、生产构建、端口测试与浏览器端到端测试（Linux），以及打包测试和 Rust 文件核心测试（Windows）。
 
 ## WinGet 清单（待提交）
 
-`packaging/winget/` 已按当前 0.7.5 发布包准备好清单草稿。提交到 [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) 前需：
+`packaging/winget/` 已按当前 0.7.6 发布包准备好清单草稿。提交到 [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) 前需：
 
 1. 确认 Release 附件 URL 与 SHA-256 仍为清单值（`releases/*.sha256` 可核对）。
-2. 将四个文件放到 `manifests/l/luonianxin/Leaf/0.7.5/` 目录结构中。
+2. 将四个文件放到 `manifests/l/luonianxin/Leaf/0.7.6/` 目录结构中。
 3. 在 winget-pkgs fork 中用 `wingetcreate validate` 或官方校验器检查后提交 PR。
 
 升级版本时更新 `PackageVersion`、`RelativeFilePath`、`InstallerUrl` 与 `InstallerSha256` 四处字段。
