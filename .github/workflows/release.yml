@@ -1,0 +1,47 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Build Windows portable package
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - name: Install Rust documentation notices
+        run: rustup component add rust-docs
+      - run: pnpm install --frozen-lockfile
+      - name: Build portable ZIP and checksums
+        run: pnpm package:portable
+      - name: Upload release assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = "${{ github.ref_name }}"
+          $zip = "releases/Leaf-$version-windows-x64-portable.zip"
+          $sha = "$zip.sha256"
+          if (-not (Test-Path $zip)) { throw "Expected asset $zip was not produced." }
+          if (-not (Test-Path $sha)) { throw "Expected checksum $sha was not produced." }
+          $existing = gh release view $tag --json tagName 2>$null
+          if ($LASTEXITCODE -eq 0 -and $existing) {
+            gh release upload $tag $zip $sha --clobber
+          } else {
+            gh release create $tag $zip $sha --title "Leaf $version" --generate-notes
+          }
