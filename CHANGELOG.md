@@ -1,5 +1,13 @@
 # 更新日志
 
+## 0.7.5 · 2026-12-22
+
+- 新增 GitHub Actions CI 与 Release 自动构建：推送 v* 标签自动生成并上传 Windows 便携包与 SHA-256。
+- 修复 Windows 构建环境在 Visual Studio 路径包含空格时初始化失败的问题。
+- README 新增真实界面截图、演示动图、英文说明与对比表；详细安全边界与已知限制移至 docs/LIMITATIONS.md。
+- 新增贡献指南、Issue / PR 模板，以及 WinGet / Scoop 清单草稿。
+- 同步前端、Tauri、Rust workspace 与锁文件版本为 0.7.5。
+
 ## 0.7.4 · 2026-12-14
 
 - Markdown 预览的代码块增加圆角外框、右下角语言角标，以及带悬停提示的复制按钮。
