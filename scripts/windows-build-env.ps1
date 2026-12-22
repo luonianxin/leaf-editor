@@ -8,9 +8,23 @@ if (-not $path) { throw 'No completed Visual Studio C++ Build Tools installation
 $script = Join-Path $path 'Common7\Tools\VsDevCmd.bat'
 # VsDevCmd also invokes vswhere internally; make the installer tools discoverable.
 $env:Path = (Split-Path -Parent $vswhere) + ';' + $env:Path
-$command = '""' + $script + '" -no_logo -arch=' + $Architecture + ' -host_arch=x64 >nul && set"'
-$lines = & $env:ComSpec /d /s /c $command
-if ($LASTEXITCODE -ne 0) { throw "Failed to initialize the C++ build environment: $LASTEXITCODE" }
+# Run the quoted VsDevCmd path from a temporary batch file so spaces in the
+# Visual Studio installation path survive PowerShell -> cmd.exe quoting.
+$batch = Join-Path ([System.IO.Path]::GetTempPath()) ('leaf-build-env-' + [guid]::NewGuid().ToString('N') + '.cmd')
+$content = @(
+  '@echo off',
+  ('call "' + $script + '" -no_logo -arch=' + $Architecture + ' -host_arch=x64 >nul'),
+  'if errorlevel 1 exit /b %errorlevel%',
+  'set'
+) -join "`r`n"
+try {
+  [System.IO.File]::WriteAllText($batch, $content, [System.Text.Encoding]::Default)
+  $lines = & $env:ComSpec /d /c $batch
+  $exitCode = $LASTEXITCODE
+} finally {
+  Remove-Item -LiteralPath $batch -Force -ErrorAction SilentlyContinue
+}
+if ($exitCode -ne 0) { throw "Failed to initialize the C++ build environment: $exitCode" }
 $values = @{}
 foreach ($line in $lines) {
   $index = $line.IndexOf('=')
