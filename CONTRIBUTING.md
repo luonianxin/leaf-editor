@@ -40,7 +40,7 @@ pnpm test:native  # 需要 Rust MSVC 与 Windows SDK
 
 ## 版本与打包说明
 
-版本号同步、CHANGELOG 与打包由 `scripts/release.mjs` 统一处理：`pnpm release <x.y.z> --notes <file>`。推送 `v*` 标签会触发 GitHub Actions 构建 Windows 便携包并附加到对应 Release；详见 [docs/packaging.md](docs/packaging.md)。
+版本号与 CHANGELOG 由 `scripts/release.mjs` 统一处理：`pnpm release <x.y.z> --notes <file>`（本地不打包）。推送 `v*` 标签会触发 GitHub Actions 构建 Windows 便携包并附加到对应 Release；详见 [docs/packaging.md](docs/packaging.md)。
 
 ## 许可
 

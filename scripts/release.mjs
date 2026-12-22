@@ -53,9 +53,10 @@ function usage() {
     "",
     "  --notes <file>    用文件内容作为新版本 CHANGELOG 段落",
     "  --skip-tests      跳过 pnpm check 与 pnpm test",
-    "  --skip-package    只同步版本号，不执行打包",
     "",
-    "示例：pnpm release 0.7.4 --notes release-notes.md",
+    "本地只同步版本与 CHANGELOG；打包由推送 v* 标签后的 GitHub Actions 完成。",
+    "",
+    "示例：pnpm release 0.7.5 --notes release-notes.md",
   ].join("\n");
 }
 
@@ -72,7 +73,6 @@ async function main() {
   if (notesIndex >= 0 && !notesFile) throw new Error("--notes 需要一个文件路径");
   const notes = notesFile ? await readFile(join(root, notesFile), "utf8") : `- 版本同步为 ${version}。`;
   const skipTests = args.includes("--skip-tests");
-  const skipPackage = args.includes("--skip-package");
   const date = new Date().toLocaleDateString("sv-SE");
 
   const files = {
@@ -99,11 +99,10 @@ async function main() {
     console.log("已跳过类型检查与单测（--skip-tests）。");
   }
 
-  if (!skipPackage) {
-    run("pnpm package:portable");
-  } else {
-    console.log("已跳过打包（--skip-package）。");
-  }
+  console.log(
+    `版本 ${version} 已同步，未在本地打包。\n` +
+    `下一步：提交改动、打 v${version} 标签并推送，GitHub Actions 会构建并上传 Windows 便携包。`,
+  );
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

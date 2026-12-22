@@ -4,10 +4,10 @@
 
 推送 `v*` 标签会触发 `.github/workflows/release.yml`：在 `windows-latest` 上安装 Rust（含 `rust-docs` 以便收集标准库声明）、安装 pnpm 依赖、执行 `pnpm package:portable`，随后把 `releases/Leaf-<version>-windows-x64-portable.zip` 与 `.sha256` 上传到对应 Release（不存在时创建）。
 
-版本号与 CHANGELOG 仍由 `scripts/release.mjs` 统一处理：
+版本号与 CHANGELOG 由 `scripts/release.mjs` 统一处理；本地不执行打包，由标签触发的 GitHub Actions 构建：
 
 ```bash
-pnpm release 0.7.5 --notes notes.md   # 同步版本、检查、测试、打包
+pnpm release 0.7.5 --notes notes.md   # 同步版本、检查、测试；不在本地打包
 git tag v0.7.5 && git push origin v0.7.5
 ```
 
