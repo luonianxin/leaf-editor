@@ -1,13 +1,13 @@
 PackageIdentifier: luonianxin.Leaf
-PackageVersion: 0.7.4
+PackageVersion: 0.7.5
 InstallerType: zip
 NestedInstallerType: portable
 NestedInstallerFiles:
-  - RelativeFilePath: Leaf-0.7.4-windows-x64-portable\Leaf.exe
+  - RelativeFilePath: Leaf-0.7.5-windows-x64-portable\Leaf.exe
     PortableCommandAlias: leaf
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/luonianxin/leaf-editor/releases/download/v0.7.4/Leaf-0.7.4-windows-x64-portable.zip
-    InstallerSha256: 45E917034469533EC043294E5D095C9A4D1C9F14E4E2F4D1752FD39F582F9F66
+    InstallerUrl: https://github.com/luonianxin/leaf-editor/releases/download/v0.7.5/Leaf-0.7.5-windows-x64-portable.zip
+    InstallerSha256: 03D5AECE083D53B01570178FAEC7852365906CAC5FBEAAECA51D9ABDE4BC9D3C
 ManifestType: installer
 ManifestVersion: 1.6.0

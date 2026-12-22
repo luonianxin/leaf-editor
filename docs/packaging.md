@@ -15,10 +15,10 @@ CI 工作流 `.github/workflows/ci.yml` 在 push / PR / 手动触发时运行类
 
 ## WinGet 清单（待提交）
 
-`packaging/winget/` 已按当前 0.7.4 发布包准备好清单草稿。提交到 [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) 前需：
+`packaging/winget/` 已按当前 0.7.5 发布包准备好清单草稿。提交到 [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) 前需：
 
 1. 确认 Release 附件 URL 与 SHA-256 仍为清单值（`releases/*.sha256` 可核对）。
-2. 将四个文件放到 `manifests/l/luonianxin/Leaf/0.7.4/` 目录结构中。
+2. 将四个文件放到 `manifests/l/luonianxin/Leaf/0.7.5/` 目录结构中。
 3. 在 winget-pkgs fork 中用 `wingetcreate validate` 或官方校验器检查后提交 PR。
 
 升级版本时更新 `PackageVersion`、`RelativeFilePath`、`InstallerUrl` 与 `InstallerSha256` 四处字段。
