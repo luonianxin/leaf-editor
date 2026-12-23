@@ -40,6 +40,15 @@ describe("renderMarkdownPreview", () => {
     expect(html.match(/class="link"/g)).toHaveLength(2);
   });
 
+  it("renders front matter as safe properties and keeps the body as Markdown", () => {
+    const html = renderMarkdownPreview('---\ntitle: <Leaf>\ntags: [one, two]\n---\n\n# Body');
+    expect(html).toContain('class="markdown-frontmatter"');
+    expect(html).toContain("title");
+    expect(html).toContain("&lt;Leaf&gt;");
+    expect(html).toContain("<h1>Body</h1>");
+    expect(html).not.toContain("<hr>");
+  });
+
   it("measures the limit in UTF-16 code units, not bytes or code points", () => {
     expect(() => renderMarkdownPreview("界".repeat(MAX_MARKDOWN_PREVIEW_CHARS))).not.toThrow();
     expect(() => renderMarkdownPreview("😀".repeat(MAX_MARKDOWN_PREVIEW_CHARS / 2))).not.toThrow();

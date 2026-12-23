@@ -394,7 +394,7 @@ function setMarkdownMode(mode: "source" | "preview"): void {
 }
 function showHelp(): void { helpOpen.value = true; void nextTick(() => helpDialog.value?.showModal()); }
 async function openExample(): Promise<void> {
-  const text = "# 给专注留一点空间\n\n这是轻页，一个只关心本地文件的编辑器。\n\n- 打开即编辑，不启动数据库或扫描插件。\n- 每个标签保留自己的撤销历史。\n- 保存前检查外部修改，不静默覆盖。\n\n```javascript\nconst message = '你好，轻页';\nconsole.log(message);\n```\n\n试试 Ctrl + F 查找，或点击右下角选择语言。\n";
+  const text = "---\ntitle: 给专注留一点空间\ndate: 2026-12-22\ntags:\n  - writing\n  - local-first\nauthor: 轻页\noptions:\n  draft: false\n  layout: article\nsummary: |\n  一个只关心本地文件的 Markdown 编辑器。\n  打开即编辑，不启动数据库或扫描插件。\n---\n\n# 给专注留一点空间\n\n这是轻页，一个只关心本地文件的编辑器。\n\n- 打开即编辑，不启动数据库或扫描插件。\n- 每个标签保留自己的撤销历史。\n- 保存前检查外部修改，不静默覆盖。\n\n```javascript\nconst message = '你好，轻页';\nconsole.log(message);\n```\n\n试试 Ctrl + F 查找，或点击右下角选择语言。\n";
   if (isDesktop) { const id = workspace.create(); workspace.edit(id, text); languageOverrides.set(id, "markdown"); }
   else await openPaths([await browserFiles.add("欢迎使用.md", text)]);
 }

@@ -1,4 +1,5 @@
 import { Marked, type Tokens } from "marked";
+import { extractMarkdownFrontmatter } from "./frontmatter";
 
 // JavaScript string.length counts UTF-16 code units, not encoded bytes.
 export const MAX_MARKDOWN_PREVIEW_CHARS = 512 * 1024;
@@ -59,10 +60,18 @@ const marked = new Marked({
   },
 });
 
+function renderFrontmatter(source: string): string {
+  const frontmatter = extractMarkdownFrontmatter(source);
+  if (!frontmatter) return "";
+  const fields = frontmatter.fields.map(({ key, value }) => `<div class="markdown-frontmatter-field"><dt>${escapeHtml(key)}</dt><dd>${escapeHtml(value || "—")}</dd></div>`).join("");
+  return `<section class="markdown-frontmatter" aria-label="文档属性"><div class="markdown-frontmatter-label">文档属性</div><dl>${fields}</dl></section>`;
+}
+
 export function renderMarkdownPreview(source: string): string {
   if (!source.trim()) return "";
   if (source.length > MAX_MARKDOWN_PREVIEW_CHARS) {
     throw new Error("文档超过 524,288 个 UTF-16 代码单元，已暂停实时预览");
   }
-  return marked.parse(source) as string;
+  const frontmatter = extractMarkdownFrontmatter(source);
+  return `${renderFrontmatter(source)}${marked.parse(frontmatter?.body ?? source) as string}`;
 }

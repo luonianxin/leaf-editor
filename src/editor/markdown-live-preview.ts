@@ -1,5 +1,6 @@
 import { syntaxTree } from "@codemirror/language";
 import { StateEffect, StateField, type EditorState, type Extension, type Range } from "@codemirror/state";
+import { extractMarkdownFrontmatter } from "../markdown/frontmatter";
 import { renderMarkdownPreview } from "../markdown/renderer";
 import { replaceableMermaidDiagrams } from "./markdown-diagrams";
 import { renderMermaidDiagram } from "./mermaid-renderer";
@@ -45,15 +46,8 @@ export function rangeTouchesActiveLine(from: number, to: number, activeLines: re
 }
 
 export function markdownFrontmatterRange(state: EditorState): ActiveLineRange | undefined {
-  if (!state.doc.lines || state.doc.line(1).text.trim() !== "---") return undefined;
-  const last = Math.min(state.doc.lines, 200);
-  let hasMetadata = false;
-  for (let number = 2; number <= last; number += 1) {
-    const line = state.doc.line(number);
-    if (line.text.trim() === "---") return hasMetadata ? { from: 0, to: line.to } : undefined;
-    if (/^[\w.-]+\s*:/.test(line.text)) hasMetadata = true;
-  }
-  return undefined;
+  const frontmatter = extractMarkdownFrontmatter(state.doc.toString());
+  return frontmatter ? { from: frontmatter.from, to: frontmatter.to } : undefined;
 }
 
 export function imagePlaceholderLabel(source: string): string {
@@ -90,6 +84,38 @@ class MarkerPlaceholder extends WidgetType {
     element.setAttribute("aria-label", this.label);
     return element;
   }
+}
+
+class FrontmatterWidget extends WidgetType {
+  constructor(private readonly fields: readonly { key: string; value: string }[]) { super(); }
+
+  override eq(other: WidgetType): boolean {
+    return other instanceof FrontmatterWidget && JSON.stringify(other.fields) === JSON.stringify(this.fields);
+  }
+
+  override toDOM(): HTMLElement {
+    const section = document.createElement("section");
+    section.className = "cm-md-frontmatter";
+    section.setAttribute("aria-label", "文档属性");
+    const label = document.createElement("div");
+    label.className = "cm-md-frontmatter-label";
+    label.textContent = "文档属性";
+    const list = document.createElement("dl");
+    for (const field of this.fields) {
+      const row = document.createElement("div");
+      row.className = "cm-md-frontmatter-field";
+      const key = document.createElement("dt");
+      key.textContent = field.key;
+      const value = document.createElement("dd");
+      value.textContent = field.value || "—";
+      row.append(key, value);
+      list.append(row);
+    }
+    section.append(label, list);
+    return section;
+  }
+
+  override ignoreEvent(): boolean { return false; }
 }
 
 class HorizontalRuleWidget extends WidgetType {
@@ -381,6 +407,10 @@ function decorationsFor(view: EditorView): DecorationSet {
   const decorations: Range<Decoration>[] = [];
   const activeLines = activeLineRanges(state);
   const frontmatter = markdownFrontmatterRange(state);
+  const parsedFrontmatter = frontmatter ? extractMarkdownFrontmatter(state.doc.toString()) : undefined;
+  if (frontmatter && parsedFrontmatter && !rangeTouchesActiveLine(frontmatter.from, frontmatter.to, activeLines)) {
+    decorations.push(Decoration.replace({ block: true, widget: new FrontmatterWidget(parsedFrontmatter.fields) }).range(frontmatter.from, frontmatter.to));
+  }
   const seenNodes = new Set<string>();
 
   for (const visible of view.visibleRanges) {
@@ -495,6 +525,12 @@ const markdownTheme = EditorView.theme({
   ".cm-md-mermaid-error pre": { overflowX: "auto", margin: "0", whiteSpace: "pre", color: "var(--syntax-comment)", fontFamily: "'Cascadia Code', 'Consolas', monospace", fontSize: "12px" },
   ".cm-md-mermaid-edit": { cursor: "pointer", color: "var(--color-primary)", backgroundColor: "var(--color-base-100)", border: "1px solid var(--color-base-300)", borderRadius: "4px", padding: "2px 8px", marginBottom: "5px", fontSize: "12px" },
   ".cm-md-mermaid-edit:focus-visible": { outline: "2px solid var(--color-primary)", outlineOffset: "2px" },
+  ".cm-md-frontmatter": { margin: "8px 24px 14px 20px", maxWidth: "calc(100% - 44px)", padding: "10px 13px", border: "1px solid var(--color-base-300)", borderRadius: "9px", backgroundColor: "var(--color-base-200)", color: "var(--color-base-content)", fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif", fontSize: "0.82em" },
+  ".cm-md-frontmatter-label": { marginBottom: "7px", color: "var(--syntax-comment)", fontSize: "0.72em", fontWeight: "700", letterSpacing: "0.12em", textTransform: "uppercase" },
+  ".cm-md-frontmatter dl": { display: "grid", gridTemplateColumns: "minmax(76px, max-content) minmax(0, 1fr)", gap: "4px 12px", margin: "0" },
+  ".cm-md-frontmatter-field": { display: "contents" },
+  ".cm-md-frontmatter dt": { color: "var(--syntax-comment)", overflowWrap: "anywhere" },
+  ".cm-md-frontmatter dd": { margin: "0", overflowWrap: "anywhere", whiteSpace: "pre-wrap" },
   ".cm-md-table-widget": { margin: "8px 24px 12px 20px", maxWidth: "calc(100% - 44px)", fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif", color: "var(--color-base-content)" },
   ".cm-md-table-scroll": { overflowX: "auto", maxWidth: "100%" },
   ".cm-md-table-widget table": { borderCollapse: "collapse", width: "max-content", minWidth: "100%" },
