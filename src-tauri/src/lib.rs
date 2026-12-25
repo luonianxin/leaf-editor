@@ -26,6 +26,23 @@ struct NativeState {
     watcher: Mutex<Option<RecommendedWatcher>>,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ImageData {
+    mime: String,
+    bytes: Vec<u8>,
+}
+
+#[tauri::command]
+async fn read_image_file(path: String) -> Result<ImageData, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (mime, bytes) = leaf_file_core::read_image_file(&path)?;
+        Ok(ImageData { mime, bytes })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 async fn read_text_file(path: String, encoding: Option<Encoding>) -> Result<FileSnapshot, String> {
     tauri::async_runtime::spawn_blocking(move || leaf_file_core::read_text_file(&path, encoding))
@@ -253,6 +270,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
+            read_image_file,
             read_text_file,
             get_text_file_status,
             list_directory,

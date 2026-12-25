@@ -7,8 +7,8 @@
 版本号与 CHANGELOG 由 `scripts/release.mjs` 统一处理；本地不执行打包，由标签触发的 GitHub Actions 构建：
 
 ```bash
-pnpm release 0.7.6 --notes notes.md   # 同步版本、检查、测试；不在本地打包
-git tag v0.7.6 && git push origin v0.7.6
+pnpm release 0.7.7 --notes notes.md   # 同步版本、检查、测试；不在本地打包
+git tag v0.7.7 && git push origin v0.7.7
 ```
 
 CI 工作流 `.github/workflows/ci.yml` 在 push / PR / 手动触发时运行类型检查、单元测试、生产构建、端口测试与浏览器端到端测试（Linux），以及打包测试和 Rust 文件核心测试（Windows）。

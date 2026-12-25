@@ -418,6 +418,34 @@ fn normalize(text: &str) -> (String, LineEnding) {
     };
     (text.replace("\r\n", "\n").replace('\r', "\n"), ending)
 }
+pub const MAX_IMAGE_SIZE: u64 = 8 * 1024 * 1024;
+
+pub fn read_image_file(path: &str) -> Result<(String, Vec<u8>), String> {
+    let path = PathBuf::from(path);
+    let parent = path.parent().ok_or("Missing image parent directory")?.canonicalize().map_err(|e| e.to_string())?;
+    let resolved = path.canonicalize().map_err(|e| e.to_string())?;
+    if !resolved.starts_with(&parent) {
+        return Err("Image path escapes the Markdown directory".into());
+    }
+    let extension = resolved.extension().and_then(|value| value.to_str()).unwrap_or("").to_ascii_lowercase();
+    let mime = match extension.as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "bmp" => "image/bmp",
+        "svg" => "image/svg+xml",
+        _ => return Err("Unsupported image type".into()),
+    };
+    let metadata = fs::metadata(&resolved).map_err(|e| e.to_string())?;
+    if !metadata.is_file() || metadata.len() > MAX_IMAGE_SIZE {
+        return Err("Image exceeds 8 MiB or is not a regular file".into());
+    }
+    let mut bytes = Vec::with_capacity(metadata.len() as usize);
+    File::open(&resolved).map_err(|e| e.to_string())?.read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+    Ok((mime.into(), bytes))
+}
+
 pub fn read_text_file(path: &str, encoding: Option<Encoding>) -> Result<FileSnapshot, String> {
     let path = resolve_path(path)?;
     let (bytes, version) = read_bytes(&path)?;
