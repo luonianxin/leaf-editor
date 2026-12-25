@@ -1,4 +1,5 @@
 import { syntaxTree } from "@codemirror/language";
+import { isDesktop } from "../platform/files";
 import { StateEffect, StateField, type EditorState, type Extension, type Range } from "@codemirror/state";
 import { extractMarkdownFrontmatter } from "../markdown/frontmatter";
 import { renderMarkdownPreview } from "../markdown/renderer";
@@ -116,6 +117,59 @@ class FrontmatterWidget extends WidgetType {
   }
 
   override ignoreEvent(): boolean { return false; }
+}
+
+export function relativeImagePath(basePath: string | undefined, raw: string): string | undefined {
+  const value = raw.trim();
+  if (!basePath || !isDesktop || !value || /^[a-z][a-z\d+.-]*:/i.test(value) || value.startsWith("/") || value.startsWith("\\")) return undefined;
+  try {
+    const decoded = decodeURIComponent(value.split("#", 1)[0]!.split("?", 1)[0]!);
+    if (!decoded || decoded.split(/[\\/]+/).includes("..")) return undefined;
+    return `${basePath.replace(/[\\/]$/, "")}/${decoded.replaceAll("\\", "/")}`;
+  } catch { return undefined; }
+}
+
+class MarkdownImageWidget extends WidgetType {
+  private objectUrl: string | undefined;
+
+  constructor(private readonly source: string, private readonly alt: string, private readonly basePath?: string) { super(); }
+
+  override eq(other: WidgetType): boolean {
+    return other instanceof MarkdownImageWidget && other.source === this.source && other.basePath === this.basePath;
+  }
+
+  override toDOM(): HTMLElement {
+    const wrapper = document.createElement("span");
+    wrapper.className = "cm-md-image-preview cm-md-image-loading";
+    wrapper.setAttribute("role", "img");
+    wrapper.setAttribute("aria-label", this.alt || "图片");
+    wrapper.textContent = this.alt ? `图片：${this.alt}` : "图片";
+    const open = this.source.indexOf("](");
+    const close = this.source.lastIndexOf(")");
+    const destination = open >= 0 && close > open ? this.source.slice(open + 2, close).trim() : "";
+    const path = relativeImagePath(this.basePath, destination.startsWith("<") && destination.endsWith(">") ? destination.slice(1, -1) : destination.split(/\s+/, 1)[0] ?? "");
+    if (!path) return wrapper;
+    void import("@tauri-apps/api/core").then(({ invoke }) => invoke<{ mime: string; bytes: number[] }>("read_image_file", { path })).then(({ mime, bytes }) => {
+      if (!wrapper.isConnected) return;
+      this.objectUrl = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mime }));
+      const image = document.createElement("img");
+      image.src = this.objectUrl;
+      image.alt = this.alt;
+      image.loading = "lazy";
+      image.decoding = "async";
+      image.className = "cm-md-image-rendered";
+      image.addEventListener("error", () => { wrapper.className = "cm-md-image-preview cm-md-image-error"; wrapper.textContent = this.alt ? `图片无法加载：${this.alt}` : "图片无法加载"; });
+      wrapper.className = "cm-md-image-preview";
+      wrapper.replaceChildren(image);
+    }).catch(() => {});
+    return wrapper;
+  }
+
+  override destroy(): void {
+    if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
+  }
+
+  override ignoreEvent(): boolean { return true; }
 }
 
 class HorizontalRuleWidget extends WidgetType {
@@ -400,13 +454,14 @@ function fencedCodeText(state: EditorState, firstNumber: number, lastNumber: num
   return state.sliceDoc(state.doc.line(start).from, state.doc.line(end).to);
 }
 
-function decorationsFor(view: EditorView): DecorationSet {
+function decorationsFor(view: EditorView, documentPath?: string): DecorationSet {
   const { state } = view;
   if (state.doc.length > MARKDOWN_LIVE_PREVIEW_MAX_LENGTH) return Decoration.none;
 
   const decorations: Range<Decoration>[] = [];
   const activeLines = activeLineRanges(state);
   const frontmatter = markdownFrontmatterRange(state);
+  const imageBasePath = documentPath?.replace(/[\\/][^\\/]*$/, "");
   const parsedFrontmatter = frontmatter ? extractMarkdownFrontmatter(state.doc.toString()) : undefined;
   if (frontmatter && parsedFrontmatter && !rangeTouchesActiveLine(frontmatter.from, frontmatter.to, activeLines)) {
     decorations.push(Decoration.replace({ block: true, widget: new FrontmatterWidget(parsedFrontmatter.fields) }).range(frontmatter.from, frontmatter.to));
@@ -478,7 +533,8 @@ function decorationsFor(view: EditorView): DecorationSet {
         } else if (node.name === "Image" && state.doc.lineAt(node.from).number === state.doc.lineAt(node.to).number && !rangeTouchesActiveLine(node.from, node.to, activeLines)) {
           const source = state.sliceDoc(node.from, node.to);
           const label = imagePlaceholderLabel(source);
-          decorations.push(Decoration.replace({ widget: new MarkerPlaceholder(label, "cm-md-image-placeholder") }).range(node.from, node.to));
+          const alt = label.startsWith("Image: ") ? label.slice(7) : "";
+          decorations.push(Decoration.replace({ widget: new MarkdownImageWidget(source, alt, imageBasePath) }).range(node.from, node.to));
           return false;
         } else if (node.name === "ListMark" && !rangeTouchesActiveLine(node.from, node.to, activeLines)) {
           const marker = state.sliceDoc(node.from, node.to);
@@ -498,17 +554,19 @@ function decorationsFor(view: EditorView): DecorationSet {
   return Decoration.set(decorations, true);
 }
 
-const markdownDecorations = ViewPlugin.fromClass(class {
-  decorations: DecorationSet;
+function markdownDecorations(documentPath?: string): Extension {
+  return ViewPlugin.fromClass(class {
+    decorations: DecorationSet;
 
-  constructor(view: EditorView) { this.decorations = decorationsFor(view); }
+    constructor(view: EditorView) { this.decorations = decorationsFor(view, documentPath); }
 
-  update(update: ViewUpdate): void {
-    if (update.docChanged || update.selectionSet || update.viewportChanged || syntaxTree(update.startState) !== syntaxTree(update.state)) {
-      this.decorations = decorationsFor(update.view);
+    update(update: ViewUpdate): void {
+      if (update.docChanged || update.selectionSet || update.viewportChanged || syntaxTree(update.startState) !== syntaxTree(update.state)) {
+        this.decorations = decorationsFor(update.view, documentPath);
+      }
     }
-  }
-}, { decorations: (plugin) => plugin.decorations });
+  }, { decorations: (plugin) => plugin.decorations });
+}
 
 const markdownModeAttributes = EditorView.editorAttributes.compute(["doc"], (state) => ({
   class: state.doc.length <= MARKDOWN_LIVE_PREVIEW_MAX_LENGTH ? "cm-md-live-preview" : "",
@@ -648,6 +706,9 @@ const markdownTheme = EditorView.theme({
   ".cm-md-horizontal-rule": { display: "block", width: "calc(100% - 4px)", height: "1px", margin: "0.85em 2px", borderTop: "1px solid var(--color-base-300)" },
   ".cm-md-list-marker": { display: "inline-block", minWidth: "1em", color: "var(--color-primary)" },
   ".cm-md-task-marker": { display: "inline-block", minWidth: "1.25em", color: "var(--color-primary)" },
+  ".cm-md-image-preview": { display: "inline-flex", maxWidth: "min(100%, 720px)", margin: "4px 0", verticalAlign: "middle", border: "1px solid var(--color-base-300)", borderRadius: "7px", backgroundColor: "var(--color-base-200)", color: "color-mix(in srgb, var(--color-base-content) 72%, transparent)", overflow: "hidden" },
+  ".cm-md-image-loading, .cm-md-image-error": { padding: "0.1em 0.5em", fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif", fontSize: "0.9em" },
+  ".cm-md-image-rendered": { display: "block", maxWidth: "100%", maxHeight: "480px", objectFit: "contain" },
   ".cm-md-image-placeholder": {
     display: "inline-block",
     border: "1px solid var(--color-base-300)",
@@ -660,6 +721,6 @@ const markdownTheme = EditorView.theme({
   },
 });
 
-export function markdownLivePreview(): Extension {
-  return [markdownModeAttributes, markdownDiagramDecorations, markdownTableDecorations, tableCompositionHandlers, markdownDecorations, markdownTheme];
+export function markdownLivePreview(documentPath?: string): Extension {
+  return [markdownModeAttributes, markdownDiagramDecorations, markdownTableDecorations, tableCompositionHandlers, markdownDecorations(documentPath), markdownTheme];
 }

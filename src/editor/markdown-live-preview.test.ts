@@ -1,6 +1,6 @@
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
-import { activeLineRanges, imagePlaceholderLabel, markdownFrontmatterRange, rangeTouchesActiveLine } from "./markdown-live-preview";
+import { activeLineRanges, imagePlaceholderLabel, markdownFrontmatterRange, rangeTouchesActiveLine, relativeImagePath } from "./markdown-live-preview";
 
 describe("Markdown live preview helpers", () => {
   it("treats every line touched by cursors and selections as active", () => {
@@ -24,6 +24,13 @@ describe("Markdown live preview helpers", () => {
     const state = EditorState.create({ doc: "---\ntitle: Leaf\n---\n\nBody" });
     expect(markdownFrontmatterRange(state)).toEqual({ from: 0, to: 19 });
     expect(markdownFrontmatterRange(EditorState.create({ doc: "before\n\n---\n\nafter" }))).toBeUndefined();
+  });
+
+  it("allows only safe relative image paths", () => {
+    expect(relativeImagePath("C:/docs", "images/photo.png")).toBeUndefined();
+    expect(relativeImagePath(undefined, "photo.png")).toBeUndefined();
+    expect(relativeImagePath("C:/docs", "../photo.png")).toBeUndefined();
+    expect(relativeImagePath("C:/docs", "https://example.com/photo.png")).toBeUndefined();
   });
 
   it("builds a bounded text-only label from image alt text", () => {

@@ -87,7 +87,7 @@ function createState(text: string): EditorState {
         ...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab,
       ]),
       languageComp.of([]), appearanceComp.of(appearance()), wrapComp.of(props.wrap ? EditorView.lineWrapping : []),
-      visualMarkdownComp.of(props.visualMarkdown && props.language === "markdown" ? markdownLivePreview() : []),
+      visualMarkdownComp.of(props.visualMarkdown && props.language === "markdown" ? markdownLivePreview(props.document.path) : []),
       EditorView.contentAttributes.of({ "aria-label": "文件内容", spellcheck: "false" }),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) emit("change", currentId, update.state.doc.toString());
@@ -98,7 +98,7 @@ function createState(text: string): EditorState {
 }
 
 function applyVisualMarkdown(): void {
-  view?.dispatch({ effects: visualMarkdownComp.reconfigure(props.visualMarkdown && props.language === "markdown" ? markdownLivePreview() : []) });
+  view?.dispatch({ effects: visualMarkdownComp.reconfigure(props.visualMarkdown && props.language === "markdown" ? markdownLivePreview(props.document.path) : []) });
 }
 
 async function applyLanguage(): Promise<void> {
@@ -124,7 +124,7 @@ function activate(): void {
     view.dispatch({ effects: [
       appearanceComp.reconfigure(appearance()),
       wrapComp.reconfigure(props.wrap ? EditorView.lineWrapping : []),
-      visualMarkdownComp.reconfigure(props.visualMarkdown && props.language === "markdown" ? markdownLivePreview() : []),
+      visualMarkdownComp.reconfigure(props.visualMarkdown && props.language === "markdown" ? markdownLivePreview(props.document.path) : []),
     ] });
     void applyLanguage();
   }
@@ -147,7 +147,7 @@ onMounted(() => {
   emit("ready");
 });
 
-watch(() => [props.document.id, props.document.text], activate, { flush: "sync" });
+watch(() => [props.document.id, props.document.text, props.document.path], activate, { flush: "sync" });
 watch(() => props.language, () => { void applyLanguage(); applyVisualMarkdown(); });
 watch(() => [props.dark, props.fontSize], () => view?.dispatch({ effects: appearanceComp.reconfigure(appearance()) }));
 watch(() => props.wrap, () => view?.dispatch({ effects: wrapComp.reconfigure(props.wrap ? EditorView.lineWrapping : []) }));
