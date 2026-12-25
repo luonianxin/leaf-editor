@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 
 test("each tab keeps its undo history and cancelled close keeps text", async ({ page }) => {
   const errors: string[] = [];
@@ -102,7 +103,7 @@ A **bold** draft
   await expect(page.locator(".cm-md-live-preview")).toBeVisible();
   await expect(page.locator(".cm-md-heading-1")).toContainText("Heading");
   await expect(page.locator(".cm-md-strong")).toContainText("bold");
-  await expect(page.locator(".cm-md-image-placeholder")).toBeVisible();
+  await expect(page.locator(".cm-md-image-preview")).toBeVisible();
   // CodeMirror inserts src-less image buffers around widgets for caret positioning.
   const unsafeElements = await editor.locator("img, script, a").evaluateAll(nodes => nodes
     .filter(node => !(node.tagName === "IMG" && node.className === "cm-widgetBuffer" && node.getAttribute("aria-hidden") === "true" && !node.hasAttribute("src") && !node.hasAttribute("srcset")))
@@ -122,6 +123,36 @@ A **bold** draft
   await expect(editor).toContainText("![x](https://example.com/a.png) addition");
   await page.keyboard.press("Control+z");
   await expect(editor).not.toContainText("addition");
+});
+
+test("renders the docs LangChain guide and its local images", async ({ page }) => {
+  const sourcePath = resolve(process.cwd(), "docs/langchain_guide/README.md");
+  const source = await readFile(sourcePath, "utf8");
+  await page.goto("/");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "README.md",
+    mimeType: "text/markdown",
+    buffer: Buffer.from(source),
+  });
+  const editor = page.getByRole("textbox", { name: "文件内容", exact: true });
+  await editor.click();
+  await page.keyboard.press("Control+Home");
+  await page.getByRole("tab", { name: "预览模式", exact: true }).click();
+  await expect(page.locator(".cm-md-heading-1")).toContainText("图解 LangChain");
+  await expect(page.locator(".cm-md-image-preview").first()).toContainText("LangChain 四格漫画");
+  await expect(page.locator(".cm-md-image-preview img")).toHaveCount(0);
+  await editor.click();
+  await page.keyboard.press("Control+End");
+  await expect(page.locator(".cm-md-image-preview").last()).toContainText("不同文档怎么切四格漫画");
+  await expect(page.locator(".cm-md-code-line").filter({ hasText: "separators" })).toHaveCount(1);
+  await page.getByRole("tab", { name: "源码模式", exact: true }).click();
+  await editor.click();
+  await page.keyboard.press("Control+Home");
+  await expect(editor).toContainText("images/01_langchain_intro.jpg");
+  await editor.click();
+  await page.keyboard.press("Control+End");
+  await expect(editor).toContainText("images/04_document_types.jpg");
+  await expect(editor).toContainText("separators=[");
 });
 
 test("empty workspace and file tree have no obsolete notice", async ({ page }) => {
